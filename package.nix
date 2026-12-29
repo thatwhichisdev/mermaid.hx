@@ -11,6 +11,7 @@ buildHelixPlugin {
         "/mermaid.scm"
         "/mermaid"
         "/mermaid/model.scm"
+        "/mermaid/providers.scm"
         "/mermaid/renderer.scm"
       ];
   };

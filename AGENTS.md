@@ -11,8 +11,11 @@ large outputs and repeated searches. Keep commands unprefixed.
   to tracked anchors and their mapped positions after edits.
 - Keep [mermaid/model.scm](mermaid/model.scm) pure. Use half-open character
   ranges and keep placement independent of the render key.
-- Keep process handling in [mermaid/renderer.scm](mermaid/renderer.scm).
-  Run Mercat on a worker with literal stdin, bounded streams and a deadline.
+- Keep command template validation and expansion in
+  [mermaid/providers.scm](mermaid/providers.scm). Keep renderer-specific flags
+  in user configuration and examples. Keep shared process handling
+  in [mermaid/renderer.scm](mermaid/renderer.scm). Run commands on a worker
+  with literal stdin, bounded streams and a deadline.
 - Run `bash tests/run.sh`. Add Steel suites to [tests/run.scm](tests/run.scm)
   with explicit requires and calls. Check the component separately in an
   isolated Steelix profile. Record verification limits in [docs](docs/README.md).

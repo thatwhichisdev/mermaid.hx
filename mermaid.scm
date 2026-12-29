@@ -42,10 +42,11 @@
   (define rect (editor-focused-buffer-area))
   ;; Steelix exposes the split rectangle including the default seven-column gutter.
   (define gutter (if (inline? 'all) 7 0))
-  (and rect (effective-width (- (ui.area-width rect) gutter) (hash-get options 'max-width))))
+  (and rect (effective-width (- (ui.area-width rect) gutter)
+                             (hash-get options 'max-width) (hash-get options 'min-width))))
 
 (define (automatic?)
-  (and active
+  (and active (provider-executable options)
        (case (lookup preferences active)
          [(on) #t] [(off) #f]
          [else (hash-get options 'auto-render)])))
@@ -138,7 +139,7 @@
 
 ;; Keep requested anchors even if a resize interrupts the first render.
 ;; Only the focused view can be changed by Steelix.
-(struct display-state (source width hints wanted))
+(struct display-state (source width hints wanted options))
 
 (define (remember-display! state)
   (set! painted (cons (cons active state)
@@ -165,9 +166,9 @@
   (define hints (merge-hints keep additions))
   (clear-hints!)
   (for-each (lambda (hint) (add-inlay-hint (car hint) (cdr hint))) hints)
-  (remember-display! (display-state snapshot columns hints (map car hints))))
+  (remember-display! (display-state snapshot columns hints (map car hints) options)))
 
-;; A command prompt or an edit started while Mercat runs must retain focus.
+;; A command prompt or an edit started while rendering must retain focus.
 ;; Forward the first new key and retire the pending presentation.
 (define (guard-input!)
   (define (handle state event)
@@ -192,9 +193,11 @@
     (set! active next)
     (set! columns size)
     (define state (lookup painted active))
-    (when (and state (not (equal? (display-state-source state)
-                                   (text.rope->string (editor->text (editor->doc-id (editor-focus)))))))
-      (clear-hints!))
+    (when state
+      (define doc (editor->doc-id (editor-focus)))
+      (unless (and (equal? options (display-state-options state))
+                   (equal? (display-state-source state) (text.rope->string (editor->text doc))))
+        (clear-hints!)))
     (rescan!)))
 
 (define (describe result)
@@ -242,7 +245,8 @@
   (observe!)
   (invalidate!)
   (cond [(not active) (notice "Markdown buffers only")]
-        [(not columns) (notice "Preview needs at least 20 columns")]
+        [(not (provider-executable options)) (notice "Set 'provider in mermaid-configure!")]
+        [(not columns) (notice "Split is narrower than min-width")]
         [else
          (define doc (editor->doc-id (editor-focus)))
          (define rope (editor->text doc))
@@ -269,12 +273,12 @@
                 (define targets (if (member intent '(one resize)) selected (bounded selected 64)))
                 (when (and (> (length selected) 64) (member intent '(all force)))
                   (notice "Showing first 64 blocks"))
-                (define identity (renderer-identity (hash-get options 'executable)))
+                (define identity (renderer-identity (provider-executable options)))
                 (set! anchors (map block-anchor targets))
                 (when (inline? intent)
                   (define requested (if (eq? intent 'one) (unique-keys (append wanted anchors)) anchors))
                   (remember-display!
-                    (display-state source #f (if state (display-state-hints state) '()) requested)))
+                    (display-state source #f (if state (display-state-hints state) '()) requested options)))
                 (set! placements
                   (map (lambda (b) (render-key (block-source b) columns options identity))
                        targets))
@@ -295,13 +299,14 @@
 
 (define (mermaid-toggle)
   (observe!)
-  (when active
-    (define enable (not (automatic?)))
-    (unless enable (clear-hints!))
-    (set! preferences (remember preferences active (if enable 'on 'off) 64))
-    (rescan!)
-    (wake! #f)
-    (notice (if enable "Background rendering on" "Background rendering off"))))
+  (cond [(not (provider-executable options)) (notice "Set 'provider in mermaid-configure!")]
+        [active
+         (define enable (not (automatic?)))
+         (unless enable (clear-hints!))
+         (set! preferences (remember preferences active (if enable 'on 'off) 64))
+         (rescan!)
+         (wake! #f)
+         (notice (if enable "Background rendering on" "Background rendering off"))]))
 
 (define (mermaid-render) (start! 'one))
 (define (mermaid-preview) (start! 'preview))

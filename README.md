@@ -1,7 +1,7 @@
 # mermaid.hx
 
-Preview Mermaid fences in Markdown with [Mercat](https://github.com/tawago/mercat)
-and Steelix. Render diagrams below their fences, including unsaved edits.
+Preview Mermaid fences in Steelix, including unsaved edits.
+[Choose a text renderer](docs/README.md#choosing-a-renderer) in your init.scm.
 
 ```mermaid
 graph TD

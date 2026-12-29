@@ -1,11 +1,12 @@
-(provide defaults configure effective-width candidate normalize block-start block-end
+(require "providers.scm")
+(provide defaults configure effective-width candidate normalize block-start block-end provider-executable
          block-anchor block-source contains? render-key lookup remember unique-keys
          ticket current? due? bounded work-list cache-result merge-hints moved-anchors
          resize-needed? blocks-at)
 
 (define defaults
-  (hash 'executable "mercat" 'layout 'auto 'mode 'inline 'auto-render #f
-        'debounce-ms 400 'max-width 120))
+  (hash 'provider #f 'trim-start #f 'mode 'inline 'auto-render #f
+        'debounce-ms 400 'min-width 1 'max-width 120))
 
 (define (configure base options)
   (define result base)
@@ -14,20 +15,21 @@
      (define value (hash-get options key))
      (unless
        (case key
-         [(executable) (and (string? value) (not (equal? "" (trim value))))]
-         [(layout) (member value '(auto sugiyama tree force))]
+         [(provider) (or (not value) (provider? value))]
          [(mode) (member value '(popup inline))]
-         [(auto-render) (boolean? value)]
+         [(auto-render trim-start) (boolean? value)]
          [(debounce-ms) (and (integer? value) (>= value 0))]
-         [(max-width) (and (integer? value) (<= 20 value) (<= value 1000))]
+         [(min-width max-width) (and (integer? value) (> value 0))]
          [else #f])
        (error "Invalid Mermaid option" key))
      (set! result (hash-insert result key value)))
    (hash-keys->list options))
+  (when (> (hash-get result 'min-width) (hash-get result 'max-width))
+    (error "Invalid Mermaid option: min-width exceeds max-width"))
   result)
 
-(define (effective-width columns cap)
-  (and (>= columns 20) (min columns cap)))
+(define (effective-width columns cap minimum)
+  (and (>= columns minimum) (min columns cap)))
 
 ;; Character positions in the original snapshot. Prefixes are the ranges of
 ;; Markdown block_continuation children, including the one before the closer.
@@ -130,9 +132,6 @@
   (map (lambda (pos)
          (if (< pos start) pos (+ (max pos end) delta)))
        anchors))
-
-(define (render-key source width options [identity #f])
-  (list source width (hash-get options 'layout) (hash-get options 'executable) identity))
 
 (define (bounded items limit)
   (if (> (length items) limit) (take items limit) items))
